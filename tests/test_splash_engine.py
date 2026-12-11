@@ -1108,6 +1108,30 @@ class TestStaging:
         for name in ("tokenizer.json", "tokenizer_config.json", "chat_template.jinja"):
             assert (staged / name).resolve() == compat / name
 
+    def test_qwen4_prefers_compat_over_a_custom_code_tokenizer(
+        self, tmp_path, launchers
+    ):
+        # Updated checkpoints keep a top-level tokenizer whose config needs
+        # tokenization_qwen4.py, next to the release tokenizer-compat/.
+        text = {
+            **splash_mod.SPLASH_FAMILIES["Qwen4-35B-A3B"],
+            "model_type": "qwen4_moe_text",
+        }
+        model = _write_model(tmp_path / "qwen4", text)
+        (model / "tokenizer_config.json").write_text(
+            '{"auto_map": {"AutoTokenizer": ["tokenization_qwen4.Qwen4Tokenizer", null]}}'
+        )
+        compat = model / "tokenizer-compat"
+        compat.mkdir()
+        (compat / "tokenizer.json").write_bytes((model / "tokenizer.json").read_bytes())
+        (compat / "tokenizer_config.json").write_text("{}")
+        launchers("splash", version="1.7.6")
+
+        assert splash_mod._tokenizer_dir(model, "Qwen4-35B-A3B") == compat
+        staged = stage_model(model, "omlx/qwen4", tmp_path / "hub")
+        for name in ("tokenizer.json", "tokenizer_config.json"):
+            assert (staged / name).resolve() == compat / name
+
     def test_changed_files_get_a_new_snapshot(self, tmp_path):
         model = _write_model(tmp_path / "m")
         first = stage_model(model, "omlx/m", tmp_path / "hub")

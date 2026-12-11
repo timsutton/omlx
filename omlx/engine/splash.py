@@ -710,7 +710,11 @@ class SplashTarget:
 
 
 def _tokenizer_dir(model_path: Path, family: str | None) -> Path:
-    if family == _QWEN4_FAMILY and not (model_path / "tokenizer.json").is_file():
+    # Qwen4's release tokenizer in tokenizer-compat/ runs no custom code. A
+    # checkpoint can also carry a top-level tokenizer whose config loads
+    # tokenization_qwen4.py through auto_map, which Splash cannot run, so the
+    # compat copy wins whenever it is there.
+    if family == _QWEN4_FAMILY:
         compat = model_path / "tokenizer-compat"
         if (compat / "tokenizer.json").is_file():
             return compat

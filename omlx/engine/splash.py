@@ -659,6 +659,22 @@ def _is_splash_draft(draft: dict, text: dict) -> bool:
     )
 
 
+def is_splash_default_draft(path: str | Path) -> bool:
+    """Whether ``path`` holds one of the drafts Splash pairs with a family.
+
+    Matches a models folder laid out as ``owner/name`` and a Hub cache
+    snapshot under ``models--owner--name``.
+    """
+    parts = Path(path).expanduser().parts
+    repos = set(SPLASH_DRAFT_REPOS.values())
+    if "/".join(parts[-2:]) in repos:
+        return True
+    return any(
+        part.startswith("models--") and part[8:].replace("--", "/", 1) in repos
+        for part in parts
+    )
+
+
 def find_splash_draft(text_config: dict, candidates: Iterable[str]) -> Path | None:
     """The first DFlash2 draft among ``candidates`` that fits ``text_config``."""
     for candidate in candidates:

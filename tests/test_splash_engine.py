@@ -3263,3 +3263,49 @@ class TestTrustRemoteCode:
         engine = _engine(tmp_path, trust_remote_code=trust)
         engine._load_tokenizer()
         assert calls == [{"trust_remote_code": trust}]
+
+
+class TestDefaultDraftPreference:
+    """Without a configured draft, Splash's own pairing wins among fitting ones."""
+
+    def test_recognizes_folder_and_hub_cache_layouts(self, tmp_path):
+        assert splash_mod.is_splash_default_draft(
+            tmp_path / "models" / "incoai" / "Qwen4-35B-A3B-DFlash2"
+        )
+        assert splash_mod.is_splash_default_draft(
+            tmp_path / "hub" / "models--incoai--Qwen3.8-27B-DFlash2" / "snapshots" / "rev"
+        )
+        assert not splash_mod.is_splash_default_draft(
+            tmp_path / "models" / "RadixArk" / "Qwen4-35B-A3B-Dflash2"
+        )
+
+    def _pool_with_two_drafts(self, tmp_path):
+        pool, entry = _pool(tmp_path)  # z-lab draft, discovered first
+        incoai = _write_draft(tmp_path / "models" / "incoai" / "Qwen3.8-27B-DFlash2")
+        pool._entries["incoai-draft"] = EngineEntry(
+            model_id="incoai-draft",
+            model_path=str(incoai),
+            model_type="llm",
+            engine_type="batched",
+            estimated_size=GIB,
+            is_helper=True,
+        )
+        return pool, entry, incoai
+
+    def test_default_draft_goes_before_other_fitting_drafts(
+        self, tmp_path, launchers, global_settings
+    ):
+        launchers("splash")
+        pool, entry, incoai = self._pool_with_two_drafts(tmp_path)
+        target, reason = pool.splash_target(entry.model_id, ModelSettings())
+        assert target is not None, reason
+        assert target.draft_path == incoai
+
+    def test_configured_draft_still_wins(self, tmp_path, launchers, global_settings):
+        launchers("splash")
+        pool, entry, _ = self._pool_with_two_drafts(tmp_path)
+        zlab = pool._entries["Qwen3.8-27B-DFlash2"].model_path
+        settings = ModelSettings(dflash_draft_model="Qwen3.8-27B-DFlash2")
+        target, reason = pool.splash_target(entry.model_id, settings)
+        assert target is not None, reason
+        assert str(target.draft_path) == zlab

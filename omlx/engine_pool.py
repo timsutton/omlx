@@ -43,6 +43,7 @@ from .engine.splash import (
     SplashOptions,
     SplashTarget,
     find_splash_binary,
+    is_splash_default_draft,
     resolve_splash_target,
     splash_draft_to_download,
     splash_memory_estimate,
@@ -2255,7 +2256,10 @@ class EnginePool:
         if draft_id:
             draft_entry = self._entries.get(draft_id)
             candidates.append(draft_entry.model_path if draft_entry else draft_id)
-        candidates += [e.model_path for e in self._entries.values() if e.is_helper]
+        helpers = [e.model_path for e in self._entries.values() if e.is_helper]
+        # Several drafts can fit one family (RadixArk's and incoai's for
+        # Qwen4); without a configured one, Splash's own pairing goes first.
+        candidates += sorted(helpers, key=lambda p: not is_splash_default_draft(p))
         return candidates
 
     def splash_target(

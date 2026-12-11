@@ -2564,6 +2564,9 @@ class EnginePool:
                     (integrations.splash_sparse_kv_memory_gb or 0) * 1024**3
                 ),
                 strict_thinking=integrations.splash_strict_thinking,
+                trust_remote_code=bool(
+                    getattr(model_settings, "trust_remote_code", False)
+                ),
             ),
         )
 

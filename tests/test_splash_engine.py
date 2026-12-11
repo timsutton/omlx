@@ -3222,3 +3222,20 @@ class TestLaterSystem:
         ]
 
         assert engine.count_chat_tokens(messages) == len("<system>lead\n\nnote<user>hi")
+
+
+class TestTrustRemoteCode:
+    """The per-model trust_remote_code opt-in reaches the tokenizer load."""
+
+    @pytest.mark.parametrize("trust", [False, True])
+    def test_load_tokenizer_passes_the_setting(self, tmp_path, monkeypatch, trust):
+        _write_model(tmp_path / "models" / "Qwen3.8-27B-4bit")
+        calls = []
+        monkeypatch.setattr(
+            splash_mod.AutoTokenizer,
+            "from_pretrained",
+            lambda path, **kwargs: calls.append(kwargs) or MagicMock(),
+        )
+        engine = _engine(tmp_path, trust_remote_code=trust)
+        engine._load_tokenizer()
+        assert calls == [{"trust_remote_code": trust}]

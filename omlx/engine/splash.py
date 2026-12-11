@@ -1363,6 +1363,8 @@ class SplashOptions:
     max_concurrent_requests: int | None = None
     sparse_kv_memory_bytes: int = 0
     strict_thinking: bool = False
+    # Per-model opt-in to run a model folder's own tokenizer code (auto_map).
+    trust_remote_code: bool = False
 
 
 # -- engine -------------------------------------------------------------------------
@@ -1488,7 +1490,9 @@ class SplashEngine(BaseEngine):
     def _load_tokenizer(self) -> None:
         config = _read_config(self._path) or {}
         tokenizer = _tokenizer_dir(self._path, splash_family(config))
-        self._tokenizer = AutoTokenizer.from_pretrained(str(tokenizer))
+        self._tokenizer = AutoTokenizer.from_pretrained(
+            str(tokenizer), trust_remote_code=self._options.trust_remote_code
+        )
         self._model_type = config.get("model_type")
 
     def _serve_command(self, port: int) -> list[str]:
